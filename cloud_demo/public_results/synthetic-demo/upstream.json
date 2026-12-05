@@ -1,0 +1,17 @@
+{
+  "fastqc_status": "SKIPPED",
+  "multiqc_status": "SKIPPED",
+  "cellranger_status": "SKIPPED",
+  "executed_commands": [],
+  "tool_versions": {},
+  "outputs": {
+    "fastqc": [],
+    "multiqc": [],
+    "cellranger": []
+  },
+  "warnings": [],
+  "errors": [],
+  "notes": [
+    "Cell Ranger skipped (enable_cellranger=false). Using downstream count matrix."
+  ]
+}

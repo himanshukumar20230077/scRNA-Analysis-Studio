@@ -1,0 +1,26 @@
+{
+  "status": "COMPLETED",
+  "external_requested": false,
+  "execution_mode": "coexpression_aucell_demo",
+  "n_tfs_evaluated": 10,
+  "references_validated": false,
+  "n_regulons_scored": 10,
+  "n_adjacency_edges": 80,
+  "auc_matrix_shape": [
+    114,
+    10
+  ],
+  "regulon_sizes": {
+    "TCF7(+)": 9,
+    "LEF1(+)": 9,
+    "TBX21(+)": 9,
+    "PAX5(+)": 9,
+    "SPIB(+)": 9,
+    "SPI1(+)": 9,
+    "CEBPB(+)": 9,
+    "STAT1(+)": 9,
+    "IRF7(+)": 9,
+    "IRF1(+)": 9
+  },
+  "expression_input": "Module C normalized log1p expression (all retained genes, not scaled/HVG-only)"
+}

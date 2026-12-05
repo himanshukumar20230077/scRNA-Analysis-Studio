@@ -1,0 +1,62 @@
+differential_expression:
+  donor_column: donor_id
+  enable_population_de: false
+  experimental_design: independent
+  fdr_method: benjamini_hochberg
+  fdr_threshold: 0.05
+  group_column: condition
+  log2fc_threshold: 0.5
+  min_cells_per_sample_population: 10
+  min_donor_pairs: 3
+  min_samples_per_condition_population: 3
+  mode: pseudobulk_condition
+  population_column: cluster
+  reference_group: Control
+  replicate_column: sample_id
+  statistical_method: exploratory_pseudobulk_ttest
+  treatment_group: Stimulated
+grn_pyscenic:
+  auc_threshold: 0.05
+  conda_env_name: scrna_pyscenic
+  enable_external_pyscenic: false
+  nes_threshold: 3.0
+  num_workers: 2
+  rank_threshold: 5000
+pathway_analysis:
+  activity_method: zscore
+  fdr_threshold: 0.1
+  gene_set_library: builtin_immune_hallmark
+  max_pathway_size: 500
+  method: ora_and_preranked
+  min_pathway_size: 3
+  num_workers: 1
+  permutation_num: 1000
+project:
+  execution_backend: native_scanpy
+  input_mode: Demo
+  name: Synthetic PBMC demonstration
+  project_id: scrna_final_year_project
+  random_seed: 42
+  species: Homo sapiens
+scanpy_analysis:
+  clustering_method: leiden
+  clustering_resolution: 0.6
+  mitochondrial_prefix: MT-
+  n_Clusters_fallback: 4
+  n_neighbors: 10
+  n_pcs: 10
+  n_top_genes: 50
+  ribo_prefixes:
+  - RPS
+  - RPL
+  scale_max_value: 10.0
+  target_sum: 10000.0
+  top_n_markers_per_cluster: 10
+upstream:
+  enable_cellranger: false
+  enable_fastqc: false
+  enable_multiqc: false
+  library_type: 10x_3prime_v3
+  localcores: 4
+  localmem_gb: 16
+  sample_id: SAMPLE_PBMC_01

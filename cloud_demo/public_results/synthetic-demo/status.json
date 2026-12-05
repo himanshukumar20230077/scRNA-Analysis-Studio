@@ -1,0 +1,249 @@
+{
+  "run_id": "synthetic-demo",
+  "mode": "Demo",
+  "name": "Synthetic PBMC demonstration",
+  "started": "2026-12-05T12:46:02.584351+00:00",
+  "state": "COMPLETED WITH NOTES",
+  "stages": {
+    "Input": {
+      "status": "PASS",
+      "detail": "Validated 120 cells x 66 genes across 6 biological samples and 2 condition(s).",
+      "metrics": {
+        "orientation_detected": "cells_by_genes",
+        "n_cells": 120,
+        "n_genes": 66,
+        "n_samples": 6,
+        "n_conditions": 2,
+        "conditions": [
+          "Control",
+          "Stimulated"
+        ],
+        "samples": [
+          "CTRL_Donor1",
+          "CTRL_Donor2",
+          "CTRL_Donor3",
+          "STIM_Donor1",
+          "STIM_Donor2",
+          "STIM_Donor3"
+        ],
+        "has_human_mt_genes": true,
+        "has_mouse_mt_genes": false
+      },
+      "updated": "2026-12-05T12:46:02.603263+00:00"
+    },
+    "Upstream": {
+      "status": "WARNING",
+      "detail": "Gateway 1 validated 120 cells x 66 genes from <isolated synthetic run>/engine/runs/synthetic-demo/processed/demo_counts.csv.; Upstream FASTQ/Cell Ranger execution is disabled (precomputed matrix route active). Skipping raw FASTQ checks and verifying downstream expression matrix input.",
+      "metrics": {
+        "matrix_path": "<isolated synthetic run>/engine/runs/synthetic-demo/processed/demo_counts.csv",
+        "matrix_cells": 120,
+        "matrix_genes": 66
+      },
+      "updated": "2026-12-05T12:46:02.608523+00:00"
+    },
+    "Scanpy": {
+      "status": "PASS",
+      "detail": "Gateway 2 passed: 114/120 cells and 66 genes retained with valid PCA, 2D coordinates, and cluster labels.",
+      "metrics": {
+        "input_source": "synthetic_demo",
+        "input_matrix_path": "<isolated synthetic run>/engine/runs/synthetic-demo/processed/demo_counts.csv",
+        "execution_backend": "native_scanpy",
+        "scanpy_version": "1.11.5",
+        "initial_cells": 120,
+        "initial_genes": 66,
+        "retained_cells": 114,
+        "retained_genes": 66,
+        "matrix_is_finite": true,
+        "n_hvgs_selected": 50,
+        "n_pcs_computed": 10,
+        "pca_variance_explained_top2": 31.01,
+        "n_clusters_found": 8,
+        "has_pca": true,
+        "has_embedding": true,
+        "has_clusters": true,
+        "dropped_cells_pct": 5.0
+      },
+      "updated": "2026-12-05T12:46:09.953861+00:00"
+    },
+    "DE": {
+      "status": "PASS",
+      "detail": "Gateway 3 passed: Tested 66 genes with Benjamini-Hochberg FDR correction (47 significant DE genes identified).",
+      "metrics": {
+        "replicates_reference": 3,
+        "replicates_treatment": 3,
+        "significant_de_genes": 47,
+        "total_tested_genes": 66
+      },
+      "updated": "2026-12-05T12:46:10.348461+00:00"
+    },
+    "GRN": {
+      "status": "WARNING",
+      "detail": "Gateway 4 WARNING: coexpression_aucell_demo; 10 regulons across 114 cells.; cisTarget motif pruning and actual AUCell were not executed; demo co-expression/rank scores only.",
+      "metrics": {
+        "status": "COMPLETED",
+        "external_requested": false,
+        "execution_mode": "coexpression_aucell_demo",
+        "n_tfs_evaluated": 10,
+        "references_validated": false,
+        "n_regulons_scored": 10,
+        "n_adjacency_edges": 80,
+        "auc_matrix_shape": [
+          114,
+          10
+        ],
+        "regulon_sizes": {
+          "TCF7(+)": 9,
+          "LEF1(+)": 9,
+          "TBX21(+)": 9,
+          "PAX5(+)": 9,
+          "SPIB(+)": 9,
+          "SPI1(+)": 9,
+          "CEBPB(+)": 9,
+          "STAT1(+)": 9,
+          "IRF7(+)": 9,
+          "IRF1(+)": 9
+        },
+        "expression_input": "Module C normalized log1p expression (all retained genes, not scaled/HVG-only)"
+      },
+      "updated": "2026-12-05T12:46:10.668639+00:00"
+    },
+    "Pathways": {
+      "status": "WARNING",
+      "detail": "Gateway 5 WARNING: 12 ORA tests; GSEA COMPLETED; 6 activity pathways across 114 cells.; Zero permutation p/q values are finite-resolution estimates, not exact zero probabilities.; Six built-in demonstration gene sets: not a comprehensive pathway database.",
+      "metrics": {
+        "status": "COMPLETED",
+        "settings": {
+          "pathway_analysis": {
+            "activity_method": "zscore",
+            "fdr_threshold": 0.1,
+            "gene_set_library": "builtin_immune_hallmark",
+            "max_pathway_size": 500,
+            "method": "ora_and_preranked",
+            "min_pathway_size": 3,
+            "num_workers": 1,
+            "permutation_num": 1000
+          },
+          "differential_expression": {
+            "donor_column": "donor_id",
+            "enable_population_de": false,
+            "experimental_design": "independent",
+            "fdr_method": "benjamini_hochberg",
+            "fdr_threshold": 0.05,
+            "group_column": "condition",
+            "log2fc_threshold": 0.5,
+            "min_cells_per_sample_population": 10,
+            "min_donor_pairs": 3,
+            "min_samples_per_condition_population": 3,
+            "mode": "pseudobulk_condition",
+            "population_column": "cluster",
+            "reference_group": "Control",
+            "replicate_column": "sample_id",
+            "statistical_method": "exploratory_pseudobulk_ttest",
+            "treatment_group": "Stimulated"
+          },
+          "project_species": "Homo sapiens",
+          "seed": 42
+        },
+        "resource": {
+          "library": "builtin_immune_hallmark",
+          "scope": "six curated demonstration gene sets",
+          "species": "Homo sapiens",
+          "sha256": "c5c46ffabfc6223371bf24c576a9c845f871dfbae71502d1128774bee4f6bfb5"
+        },
+        "ora_method": "directional_fisher_bh_across_directions",
+        "gsea_status": "COMPLETED",
+        "gsea_method": "gseapy_prerank_permutation",
+        "activity_method": "decoupler_zscore",
+        "gseapy_version": "1.3.2",
+        "decoupler_version": "2.2.0",
+        "n_background_genes": 66,
+        "n_excluded_de_genes": 0,
+        "n_query_genes": 47,
+        "n_up_query": 11,
+        "n_down_query": 36,
+        "n_pathways_tested": 12,
+        "n_gsea_pathways": 6,
+        "n_significant_gsea": 1,
+        "top_gsea": [
+          {
+            "pathway": "Interferon_Alpha_Beta_Signaling",
+            "ES": 0.9999999999999998,
+            "NES": 2.5025513417825795,
+            "NOM p-val": 0.0,
+            "FDR q-val": 0.0,
+            "FWER p-val": 0.0,
+            "Lead_genes": "IRF1;IRF7;ISG15;RSAD2;IFI6;STAT1;IFIT3;MX1;OAS1;CXCL10;IFIT1"
+          },
+          {
+            "pathway": "T_Cell_Receptor_Signaling",
+            "ES": -0.44501163756820733,
+            "NES": -1.1864753001814654,
+            "NOM p-val": 0.2595419847328244,
+            "FDR q-val": 0.42467948717948717,
+            "FWER p-val": 0.5488418932527693,
+            "Lead_genes": "CD3D;LCK;IL7R;ZAP70;CCR7;TCF7;CD3G"
+          },
+          {
+            "pathway": "Cytotoxic_NK_Effector_Function",
+            "ES": -0.4596862350661272,
+            "NES": -1.2165243174563125,
+            "NOM p-val": 0.22330097087378642,
+            "FDR q-val": 0.5669070512820512,
+            "FWER p-val": 0.499496475327291,
+            "Lead_genes": "GZMA;FGFBP2;NKG7;CST7;KLRD1;TBX21"
+          },
+          {
+            "pathway": "B_Cell_Antigen_Presentation",
+            "ES": -0.5299065712030528,
+            "NES": -1.3671864276219052,
+            "NOM p-val": 0.12285012285012285,
+            "FDR q-val": 0.5869391025641025,
+            "FWER p-val": 0.27794561933534745,
+            "Lead_genes": "HLA-DRB1;CD79A;HLA-DRA;CD19"
+          },
+          {
+            "pathway": "Oxidative_Phosphorylation_Mito",
+            "ES": -0.4165692412487053,
+            "NES": -0.9142538247607097,
+            "NOM p-val": 0.6082251082251082,
+            "FDR q-val": 0.7271634615384616,
+            "FWER p-val": 0.8851963746223565,
+            "Lead_genes": "MT-CO1"
+          },
+          {
+            "pathway": "Myeloid_Inflammatory_Response",
+            "ES": -0.2587746108738038,
+            "NES": -0.6779865061653886,
+            "NOM p-val": 0.8781094527363185,
+            "FDR q-val": 0.8729967948717948,
+            "FWER p-val": 0.9838872104733132,
+            "Lead_genes": "CST3"
+          }
+        ],
+        "n_ranked_genes": 66,
+        "n_tied_ranked_genes": 0,
+        "n_activity_pathways": 6,
+        "activity_shape": [
+          114,
+          6
+        ],
+        "n_cells": 114,
+        "activity_group": "cluster",
+        "permutation_num": 1000,
+        "seed": 42,
+        "min_pathway_size": 3,
+        "max_pathway_size": 500,
+        "de_fdr": 0.05,
+        "de_log2fc": 0.5,
+        "pathway_fdr": 0.1,
+        "warnings": [
+          "Zero permutation p/q values are finite-resolution estimates, not exact zero probabilities.",
+          "Six built-in demonstration gene sets: not a comprehensive pathway database."
+        ],
+        "significant_pathways": 1
+      },
+      "updated": "2026-12-05T12:46:14.197277+00:00"
+    }
+  },
+  "ended": "2026-12-05T12:46:14.197776+00:00"
+}
