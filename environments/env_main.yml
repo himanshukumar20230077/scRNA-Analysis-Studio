@@ -1,0 +1,28 @@
+name: scrna_main
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - numpy>=1.24,<2.1
+  - scipy>=1.11
+  - pandas>=2.0
+  - matplotlib>=3.7
+  - seaborn>=0.12
+  - pyyaml>=6.0
+  - scikit-learn>=1.3
+  - statsmodels>=0.14
+  - scanpy>=1.10
+  - anndata>=0.10
+  - leidenalg>=0.10
+  - python-igraph>=0.11
+  - umap-learn>=0.5
+  - streamlit>=1.32
+  - pytest>=7.4
+  - fastqc>=0.12.1
+  - multiqc>=1.21
+  - pip:
+      - gseapy==1.3.2
+      - decoupler==2.2.0

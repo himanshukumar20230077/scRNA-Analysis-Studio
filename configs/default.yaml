@@ -1,0 +1,93 @@
+# ==============================================================================
+# Default Project & Pipeline Configuration (configs/default.yaml)
+# ==============================================================================
+# NOTE: All numerical values below are illustrative starting points for standard
+# 10x Genomics 3' v3 PBMC or small synthetic demonstration datasets. Tune these
+# settings based on your tissue, species, sequencing depth, and experimental design.
+
+project:
+  name: "scRNA-seq Beginner Analysis Framework"
+  project_id: "scrna_final_year_project"
+  species: "Homo sapiens"          # Supported: "Homo sapiens" or "Mus musculus"
+  random_seed: 42
+  execution_backend: "auto"        # Options: "auto", "native_scanpy", "reference_scipy"
+
+paths:
+  data_raw_dir: "data/raw"
+  data_references_dir: "data/references"
+  data_processed_dir: "data/processed"
+  results_qc_dir: "results/qc"
+  results_plots_dir: "results/plots"
+  results_tables_dir: "results/tables"
+  results_reports_dir: "results/reports"
+  logs_dir: "logs"
+  counts_matrix_path: "data/processed/demo_synthetic_counts.csv"
+  metadata_path: "data/processed/demo_metadata.csv"
+
+upstream:
+  enable_fastqc: false             # Set true when raw FASTQ files are provided
+  enable_multiqc: false            # Set true when FastQC outputs exist
+  enable_cellranger: false         # Set true ONLY on systems with >=64 GB RAM & Cell Ranger installed
+  library_type: "10x_3prime_v3"
+  fastq_dir: "data/raw/fastqs"
+  sample_id: "SAMPLE_PBMC_01"
+  transcriptome_ref: "data/references/refdata-gex-GRCh38-2024-A"
+  localcores: 4
+  localmem_gb: 16
+
+scanpy_analysis:
+  mitochondrial_prefix: "MT-"      # Use "MT-" for human (GRCh38), "mt-" for mouse (GRCm39)
+  ribo_prefixes: ["RPS", "RPL"]
+  target_sum: 10000.0              # Library-size normalization target (CP10k)
+  n_top_genes: 50                  # Use 2000 for full datasets (50 for small demo fixture)
+  scale_max_value: 10.0
+  n_pcs: 10                        # Use 30-50 for full datasets (10 for small demo fixture)
+  n_neighbors: 10                  # Use 15 for full datasets
+  clustering_method: "leiden"      # "leiden" (Scanpy) or "ward_hierarchical" (fallback)
+  clustering_resolution: 0.6
+  n_Clusters_fallback: 4
+  top_n_markers_per_cluster: 10
+
+differential_expression:
+  mode: "pseudobulk_condition"     # Options: "cluster_markers" or "pseudobulk_condition"
+  group_column: "condition"
+  reference_group: "Control"
+  treatment_group: "Stimulated"
+  replicate_column: "sample_id"
+  statistical_method: "exploratory_pseudobulk_ttest"  # Welch or paired t-test, selected by experimental_design
+  fdr_method: "benjamini_hochberg"
+  fdr_threshold: 0.05
+  log2fc_threshold: 0.5
+  experimental_design: "independent"  # independent or paired
+  donor_column: "donor_id"             # required for paired design
+  min_donor_pairs: 3
+  enable_population_de: false  # Optional; use cluster or a validated cell-type metadata column
+  population_column: "cluster"
+  min_cells_per_sample_population: 10
+  min_samples_per_condition_population: 3
+
+grn_pyscenic:
+  enable_external_pyscenic: true  # Actual external pySCENIC verified
+  conda_env_name: "scrna_pyscenic"
+  conda_env_prefix: "/home/user/miniconda3/envs/scrna_pyscenic"
+  tf_list_path: "data/references/allTFs_hg38.txt"
+  feather_db_path: "data/references/hg38_10kbp_up_10kbp_down_full_tx_v10_clust.genes_vs_motifs.rankings.feather"
+  motif_annotations_path: "data/references/motifs-v10nr_clust-nr.hgnc-m0.001-o0.0.tbl"
+  num_workers: 4
+  auc_threshold: 0.05
+  rank_threshold: 5000
+  nes_threshold: 3.0
+
+pathway_analysis:
+  method: "ora_and_preranked"      # Directional Fisher ORA + actual GSEApy prerank
+  activity_method: "zscore"       # Actual Decoupler; optional "ulm"
+  permutation_num: 1000
+  num_workers: 2
+  gene_set_library: "builtin_immune_hallmark"  # Six human demo gene sets; limited coverage
+  # For a sourced, species-matched local GMT: gene_set_library: "local_gmt"
+  # gene_set_path: "data/references/pathways.gmt"
+  # gene_set_species: "Homo sapiens"
+  # gene_set_version: "documented release"
+  min_pathway_size: 3
+  max_pathway_size: 500
+  fdr_threshold: 0.10

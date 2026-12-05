@@ -1,0 +1,47 @@
+# ==============================================================================
+# Automated Quality Gate Thresholds (configs/thresholds.yaml)
+# ==============================================================================
+# IMPORTANT SCIENTIFIC DISCLAIMER:
+# These numerical thresholds are starting points for quality control and software
+# verification—NOT universal biological laws. Optimal cutoffs depend on tissue
+# type (e.g., cardiomyocytes naturally have high mitochondrial RNA), dissociation
+# protocol, chemistry (10x 3' vs 5' vs Smart-seq2), and sequencing depth.
+
+gateway_1_upstream:
+  require_paired_fastq: true
+  min_fastq_file_size_bytes: 100
+  require_reference_dir_for_cellranger: true
+  min_matrix_cells: 10
+  min_matrix_genes: 15
+
+gateway_2_scanpy_qc:
+  min_genes_per_cell: 5            # Typical real dataset: 200 - 500
+  max_genes_per_cell: 8000         # Typical real dataset: 2500 - 7500 (doublet guard)
+  min_counts_per_cell: 20          # Typical real dataset: 500 - 1000
+  min_cells_per_gene: 3            # Typical real dataset: 3 - 10
+  max_pct_counts_mt: 20.0          # Typical real dataset: 5.0 - 20.0%
+  min_retained_cells_pass: 30      # FAIL if fewer than this many cells survive QC
+  min_retained_cells_warn: 50      # WARNING if retained cells are between pass and warn
+  min_retained_genes_pass: 15
+  require_finite_matrix: true
+
+gateway_3_differential_expression:
+  min_cells_per_group: 10          # Minimum cells in each compared group
+  min_biological_replicates_per_condition: 2  # Minimum independent samples per condition
+  warn_biological_replicates_per_condition: 3 # Recommended >=3 replicates per condition
+  max_allowed_nan_pvalues_pct: 25.0
+  fdr_significance_cutoff: 0.05
+  abs_log2fc_cutoff: 0.5
+
+gateway_4_pyscenic:
+  min_expressed_tfs: 2
+  min_regulon_size: 3
+  require_external_dbs_for_cli: true
+  allow_coexpression_regulon_fallback: true
+
+gateway_5_pathway:
+  min_input_genes: 3  # Warning, not failure, when significant DE genes are sparse
+  min_overlap_with_background: 3
+  min_pathway_size: 3
+  max_pathway_size: 500
+  fdr_cutoff: 0.10

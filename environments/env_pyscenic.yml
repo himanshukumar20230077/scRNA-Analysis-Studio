@@ -1,0 +1,22 @@
+# Isolated Conda Environment for pySCENIC (environments/env_pyscenic.yml)
+# Why separate? pySCENIC depends on arboreto, ctxcore, and numba/dask versions
+# that frequently conflict with the latest Scanpy/Streamlit dependency trees.
+name: scrna_pyscenic
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - numpy=1.23.5
+  - pandas=1.5.3
+  - scipy>=1.9
+  - numba>=0.56
+  - dask>=2022.12.1
+  - distributed>=2022.12.1
+  - loompy>=3.0.6
+  - pip:
+      - arboreto==0.1.6
+      - ctxcore>=0.2.0
+      - pyscenic==0.12.1

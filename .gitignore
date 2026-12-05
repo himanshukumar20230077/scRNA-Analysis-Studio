@@ -1,0 +1,93 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Conda / Virtual environments
+.venv/
+venv/
+env/
+conda-meta/
+
+# Large scRNA-seq raw datasets & reference databases (keep directory structure via .gitkeep)
+data/raw/*.fastq
+data/raw/*.fastq.gz
+data/raw/*.fq.gz
+data/raw/*.tar.gz
+data/references/*.fa
+data/references/*.fasta
+data/references/*.gtf
+data/references/*.feather
+data/references/*.tbl
+data/processed/*.h5ad
+!data/processed/demo_synthetic_counts.csv
+!data/processed/demo_metadata.csv
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Private research data and analysis outputs
+/data/
+/runs/
+/results/
+/logs/
+
+# Credentials and private configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+credentials.json
+secrets.json
+/configs/local*
+.streamlit/secrets.toml
+
+# Large bioinformatics files
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.bam
+*.bai
+*.sam
+*.cram
+*.h5
+*.h5ad
+*.loom
+*.feather
+*.parquet
+*.fasta
+*.fa
+*.gtf
+*.gz
+*.zip
+
+# Logs, backups and temporary files
+*.log
+*.bak
+*.backup
+*.tmp
+*.pid
+*.swp
+backups/
+backup/
+.ipynb_checkpoints/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Timestamped backups
+*.bak.*
+*.backup.*
+
+# Personal photographs - keep local until permission is confirmed
+/app/studio_assets/team_*.webp
