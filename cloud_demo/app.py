@@ -535,4 +535,11 @@ def module_settings(run,k):
         st.button('Reanalyse with New Settings',key=prefix+'_run',disabled=True)
 
 
+# Integrate archived real PBMC analysis results
+sys.path.insert(0, str(ROOT.parent))
+
+from real_pbmc_snapshot import install
+
+install(globals())
+
 render()
