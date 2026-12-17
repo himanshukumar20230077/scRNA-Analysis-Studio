@@ -31,17 +31,17 @@ def download(p,label=None):
         else:st.caption(f'Large output saved on workstation: {p}')
 
 def submit(req):
-    run=RUNS/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);run.mkdir()
-    (run/'request.json').write_text(json.dumps(req,indent=2));env=os.environ.copy();env.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',PYTHONPATH=str(ROOT))
-    with (run/'worker.log').open('w') as log:
-        proc=subprocess.Popen([sys.executable,str(ROOT/'scripts/lab_run.py'),str(run)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,env=env,start_new_session=True)
-    (run/'pid').write_text(str(proc.pid));st.session_state['run_selected']=run.name
+    with lock(RUNS):
+        if any(state_alive(p) for p in managed_runs(RUNS)):
+            st.error('Another analysis is active.'); return
+        run=RUNS/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);run.mkdir()
+        (run/'request.json').write_text(json.dumps(req,indent=2));env=os.environ.copy();env.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',PYTHONPATH=str(ROOT))
+        with (run/'worker.log').open('w') as log:
+            proc=subprocess.Popen([sys.executable,str(ROOT/'scripts/lab_run.py'),str(run)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,env=env,start_new_session=True)
+        (run/'pid').write_text(str(proc.pid));st.session_state['run_selected']=run.name
     st.session_state['next_screen']='Dashboard';st.session_state['next_run']=run.name;st.rerun()
 
-def state_alive(run):
-    try:
-        pid=int((run/'pid').read_text());p=Path(f'/proc/{pid}/cmdline');return str(run).encode() in p.read_bytes() and b'lab_run.py' in p.read_bytes()
-    except (OSError,ValueError):return False
+from app.run_management import runs as managed_runs, state_alive, reconcile, stop, delete, lock
 
 # A local server-side browser: no GUI subprocess, no data copying or uploads.
 MATRIX_TYPES={
@@ -71,9 +71,9 @@ def browse_entries(directory, root, suffixes=None):
 
 def browse_path(label,key,*,suffixes=None,default='',helptext='',preview_suffixes=None):
     # Explicit root selection limits navigation; original manually entered paths remain supported.
-    roots={n:str(p.resolve()) for n,p in [('Project data',ROOT/'data'),('Home folder',Path.home()),('Workstation data',Path('/workstation_data'))] if p.is_dir()}
-    with st.expander('Browse · '+label,expanded=False):
-        rootname=st.selectbox('Browse location',list(roots),key=key+'_root',help='Files are on the Linux workstation. Choose a folder you are authorized to access.')
+    roots={n:str(p.resolve()) for n,p in [('Real datasets',Path.home()/'scrna_real_data'),('Project workspace',ROOT),('Genome references',Path.home()/'scrna_references'),('Home folder',Path.home()),('Workstation data',Path('/workstation_data'))] if p.is_dir()}
+    with st.expander('Browse · '+label,expanded=key.startswith('input_')):
+        rootname=st.selectbox('Browse location',list(roots),index=list(roots).index('Genome references') if key=='genome_path' and 'Genome references' in roots else 0,key=key+'_root',help='Files are on the Linux workstation. Choose a folder you are authorized to access.')
         root=Path(roots[rootname]); loc=key+'_directory'; prev=key+'_prevroot'
         if st.session_state.get(prev)!=rootname:
             st.session_state[loc]=str(root);st.session_state[prev]=rootname
@@ -85,9 +85,13 @@ def browse_path(label,key,*,suffixes=None,default='',helptext='',preview_suffixe
             st.session_state[loc]=str(current.parent);st.rerun()
         folder=st.selectbox('Open subfolder',['']+dirs,key=key+'_folder_'+str(current),format_func=lambda x:x or 'Choose folder')
         if st.button('Open folder',key=key+'_open',disabled=not folder):
-            st.session_state[loc]=str(current/folder);st.rerun()
+            st.session_state[loc]=str((current/folder).resolve());st.rerun()
         if suffixes is None:
-            if preview_suffixes:st.caption(f'{len(files)} matching files in this folder (subfolders are checked during FASTQ validation).')
+            if preview_suffixes:
+                st.caption(f'{len(files)} matching files in this folder (subfolders are checked during FASTQ validation).')
+                if files:
+                    picked=st.selectbox('Or choose a FASTQ file to use its folder',['']+files,key=key+'_preview_'+str(current))
+                    if picked: st.button('Use folder of selected FASTQ',key=key+'_use_preview',on_click=lambda:st.session_state.update({key:str(current)}))
             st.button('Use this folder',key=key+'_use_dir',on_click=lambda:st.session_state.update({key:str(current)}))
         else:
             selected=st.selectbox('Select file',['']+files,key=key+'_file_'+str(current),format_func=lambda x:x or 'Choose file')
@@ -116,7 +120,7 @@ def new_analysis():
     st.header('Upload data & start analysis')
     purpose('Input')
     st.caption('Choose an input, check the settings, then start the analysis.')
-    mode=st.radio('Input source',['Demo','FASTQ','Count matrix'],horizontal=True,help='Demo is artificial. FASTQ needs a compatible 10x library and reference. Count matrix starts after alignment.')
+    mode=st.radio('Input source',['FASTQ','Count matrix'],horizontal=True,help='FASTQ needs a compatible 10x library and reference. Count matrix starts after alignment.')
     format_instructions()
     if mode=='Demo':st.info('Practice with a synthetic PBMC dataset. The pipeline calculates real results from artificial counts; regulatory network scoring is a demonstration.')
     else:st.warning('Compatible human single-cell gene-expression libraries / raw UMI counts only. Research prototype; QC and design require expert review.')
@@ -124,8 +128,16 @@ def new_analysis():
     req={'mode':mode,'name':name.strip()}
     if mode!='Demo':
         if mode=='FASTQ':
-            fmt=st.selectbox('FASTQ file type (browse preview)',list(FASTQ_TYPES),help='Choose the extension to preview. All supported FASTQ extensions in the selected sample are still validated together.')
-            req['input']=browse_path('FASTQ directory','input_fastq',preview_suffixes=FASTQ_TYPES[fmt],helptext='Choose the folder containing paired reads; the sample prefix is detected automatically. You can also enter the server path manually.')
+            dataset_root=Path('/workstation_data/Himanshu_btech_workspace/to analyse')
+            st.caption('Dataset folder: '+str(dataset_root))
+            st.button('Refresh datasets',key='refresh_fastq_datasets')
+            try:
+                folders=sorted(p.name for p in dataset_root.iterdir() if p.is_dir())
+            except OSError as exc:
+                st.error(str(exc));folders=[]
+            dataset=st.selectbox('Select FASTQ dataset folder',[None,'.']+folders,key='fastq_dataset_v3',format_func=lambda x:'Choose dataset' if x is None else 'Files directly in to analyse' if x=='.' else x)
+            req['input']=str((dataset_root/dataset).resolve()) if dataset is not None else ''
+            if req['input']:st.caption('Selected directory: '+req['input'])
             input_ok=bool(req['input']) and path_matches(req['input'],None)
         else:
             fmt=st.selectbox('Count matrix file type',list(MATRIX_TYPES),help='Choose the actual file format. See input-format instructions above for required contents.')
@@ -142,7 +154,7 @@ def new_analysis():
             if req['sample']:
                 try:st.success(f'{len(fastq_pairs(req["input"],req["sample"]))} compatible R1/R2 files found.')
                 except Exception as exc:st.error(str(exc));req['sample']=''
-            req['genome']=browse_path('Cell Ranger transcriptome reference directory','genome_path',default=str(ROOT/'data/references/refdata-gex-GRCh38-2024-A'),helptext='Select an extracted compatible human transcriptome folder containing reference.json; do not choose the archive or pySCENIC database.')
+            req['genome']=browse_path('Cell Ranger transcriptome reference directory','genome_path',default='/home/user/scrna_references/refdata-gex-GRCh38-2020-A',helptext='Select an extracted compatible human transcriptome folder containing reference.json; do not choose the archive or pySCENIC database.')
             req['chemistry']=st.selectbox('Library type (confirm actual assay)',['10x_3prime_v3','10x_3prime_v2','10x_3prime_v4','10x_5prime_v2','10x_5prime_v3'],help='Check the library preparation sheet; do not guess. Recorded for provenance; Cell Ranger auto-detects chemistry in this build.')
             st.caption('Library declaration is recorded; existing Cell Ranger wrapper uses automatic chemistry detection.')
             c1,c2=st.columns(2);req['cores']=c1.number_input('Cell Ranger CPU threads',min_value=8,max_value=32,value=8,help='Parallel CPU threads, allowed 8–32 here. Start at 8 if the shared server is busy. More cores can speed alignment.');req['mem']=c2.number_input('Cell Ranger RAM request (GB)',min_value=16,max_value=128,value=32,help='RAM requested from Cell Ranger, allowed 16–128 GB. 32 GB is the UI starting value, not a guarantee of sufficient memory; check the assay, dataset and available server RAM.')
@@ -263,7 +275,7 @@ def report_results(run,alive):
             with log.open('rb') as f:f.seek(max(0,log.stat().st_size-12000));st.code(f.read().decode(errors='replace'))
         download(log)
 
-NAV = ['Dashboard','01 · Upload data','02 · Preprocessing','03 · Downstream Analysis','04 · Differential Expression','05 · Gene Regulatory Networks','06 · Pathway Analysis','07 · Reports']
+NAV = ['Dashboard','01 · Upload data','02 · Preprocessing','03 · Downstream Analysis','04 · Differential Expression','05 · Gene Regulatory Networks','06 · Pathway Analysis','07 · Reports','08 · Experiment Management']
 MODULE_PAGES = {NAV[2]:'Upstream',NAV[3]:'Scanpy',NAV[4]:'DE',NAV[5]:'GRN',NAV[6]:'Pathways'}
 
 def stage_status(stages,k):
@@ -316,7 +328,7 @@ def overview(stages):
 
 def user_guide():
     st.subheader('How to use the studio')
-    steps=[('1 · Upload data','Choose Demo for practice, FASTQ for compatible human 10x reads, or Count matrix for already quantified raw counts. Browse the workstation folder/file, choose format and complete metadata.'),('2 · Preprocessing','Review sequencing QC and reference readiness. Set cell filters for the next run. FASTQ mode runs FastQC, MultiQC and Cell Ranger; matrix mode skips these upstream tools.'),('3 · Downstream Analysis','Choose HVGs, PCA, neighbour count and clustering resolution. Inspect QC plots, UMAP and markers; clusters are not automatically confirmed cell types.'),('4 · Differential expression','Use two conditions with genuine biological replicates or matched donors. Review FDR, effect sizes and the selected contrast; a single sample does not support condition-level DE.'),('5 · Regulatory networks','Select actual pySCENIC for suitable real human data if references are installed. Demo network results are explicitly approximate.'),('6 · Pathway analysis','Choose gene sets, enrichment cutoffs and activity method. ORA/GSEA require valid DE; single-sample runs can show descriptive pathway activity.'),('7 · Reports','Select the correct experiment in the sidebar and download module HTML reports, graphs and CSVs. The Reports page includes the combined report and configuration. Browser Print → Save as PDF converts HTML.'),('8 · Change settings / rerun','Use Change analysis settings, save settings for the next analysis, then go to Upload data and start a fresh run. Saved results remain unchanged. Use Clear saved module settings to remove overrides; the new run has its own ID.')]
+    steps=[('1 · Upload data','Choose FASTQ for compatible human 10x reads, or Count matrix for already quantified raw counts. Browse the workstation folder/file, choose format and complete metadata.'),('2 · Preprocessing','Review sequencing QC and reference readiness. Set cell filters for the next run. FASTQ mode runs FastQC, MultiQC and Cell Ranger; matrix mode skips these upstream tools.'),('3 · Downstream Analysis','Choose HVGs, PCA, neighbour count and clustering resolution. Inspect QC plots, UMAP and markers; clusters are not automatically confirmed cell types.'),('4 · Differential expression','Use two conditions with genuine biological replicates or matched donors. Review FDR, effect sizes and the selected contrast; a single sample does not support condition-level DE.'),('5 · Regulatory networks','Select actual pySCENIC for suitable real human data if references are installed. Demo network results are explicitly approximate.'),('6 · Pathway analysis','Choose gene sets, enrichment cutoffs and activity method. ORA/GSEA require valid DE; single-sample runs can show descriptive pathway activity.'),('7 · Reports','Select the correct experiment in the sidebar and download module HTML reports, graphs and CSVs. The Reports page includes the combined report and configuration. Browser Print → Save as PDF converts HTML.'),('8 · Change settings / rerun','Use Change analysis settings, save settings for the next analysis, then go to Upload data and start a fresh run. Saved results remain unchanged. Use Clear saved module settings to remove overrides; the new run has its own ID.')]
     with st.expander('Step-by-step operating instructions',expanded=True):
         for title,desc in steps:st.markdown('**'+title+'**');st.write(desc)
     with st.expander('Supported input formats and metadata'):
@@ -388,7 +400,7 @@ OPTION_LABELS={
  'max_pathway_size':('Maximum matched genes','Largest eligible gene set after overlap with input.'),
 }
 CONSTRAINTS={
- 'Preprocessing':'Select the FASTQ directory, reference, CPU and RAM in Upload data. FASTQ requires a compatible human 10x library, paired R1/R2, an extracted transcriptome, installed tools and dataset-specific free disk (500 GB for small PBMC test, otherwise 1.5 TB). Raw sequencing QC cannot be disabled for FASTQ. Cell filters below are applied by Scanpy, not Cell Ranger. Thresholds are dataset-dependent.',
+ 'Preprocessing':'Select the FASTQ directory, reference, CPU and RAM in Upload data. FASTQ requires a compatible human 10x library, paired R1/R2, an extracted transcriptome, installed tools and estimated working storage based on FASTQ input size. Raw sequencing QC cannot be disabled for FASTQ. Cell filters below are applied by Scanpy, not Cell Ranger. Thresholds are dataset-dependent.',
  'Scanpy':'Raw nonnegative integer counts; at least 30 retained cells and 15 genes under current gateway defaults. Dense limit: 50 million entries. Clusters are not validated cell types; no automatic doublet correction.',
  'DE':'Condition comparison requires genuine independent samples or matched donors; single-sample FASTQ is skipped. Welch/paired pseudobulk tests are exploratory, not batch-adjusted. Choose comparison groups and design in Upload data.',
  'GRN':'Demo uses a clearly labelled approximation. Real mode requires human TF, ranking and motif references and the separate pySCENIC environment. No fallback on external failure. Inferred networks do not prove causality.',
@@ -658,6 +670,46 @@ def report_button(run,stages,keys,label):
     else:st.caption('Report available after this stage records a result.')
 
 
+@st.fragment(run_every=5)
+def watch_experiments():
+    with lock(RUNS):
+        items=managed_runs(RUNS)
+        for p in items: reconcile(p)
+    st.caption('Live experiment status (updates every 5 seconds)')
+    st.dataframe(pd.DataFrame([{'Run ID':p.name,'Name':read_json(p/'request.json').get('name','Analysis'),'Mode':read_json(p/'request.json').get('mode','Unknown'),'Status':read_json(p/'status.json').get('state','STARTING')} for p in items]),hide_index=True)
+
+
+def experiment_management(run):
+    st.header('Experiment Management')
+    if st.session_state.get('_management_message'): st.success(st.session_state.pop('_management_message'))
+    watch_experiments()
+    items=managed_runs(RUNS)
+    if not items: st.info('No saved experiments.'); return
+    st.info('Choose the exact Run ID below. The table above is read-only.')
+    target_id=st.selectbox('Experiment to manage',[None]+[p.name for p in items],key='manage_target_v2')
+    if target_id:
+        target=RUNS/target_id
+        req=read_json(target/'request.json')
+        st.write('Selected experiment:',req.get('name','Analysis'),req.get('mode','Unknown'),target_id)
+        if st.button('Stop Analysis',key='stop_'+target_id,disabled=not state_alive(target)):
+            try:
+                done=stop(RUNS,target)
+                st.session_state['_management_message']='Stopped '+target_id if done else 'Termination requested; processes still active.'
+                st.rerun()
+            except (OSError,ValueError) as exc: st.error(str(exc))
+        typed=st.text_input('Type the exact Run ID to confirm removal',key='confirm_remove_'+target_id)
+        if st.button('Delete Experiment',key='remove_'+target_id,disabled=True):
+            try:
+                delete(RUNS,[target]);st.session_state['_management_message']='Moved to recovery folder: '+target_id;st.rerun()
+            except (OSError,ValueError) as exc: st.error(str(exc))
+    st.warning('Deletion is temporarily disabled until live selection verification is complete.')
+    typed_all=st.text_input('Type DELETE ALL to remove all listed experiments',key='confirm_all_v2_'+','.join(p.name for p in items))
+    if st.button('Delete All Previous Results',disabled=True):
+        try:
+            delete(RUNS,items);st.session_state['_management_message']='All listed experiments moved to recovery folder.';st.rerun()
+        except (OSError,ValueError) as exc: st.error(str(exc))
+
+
 def render():
     st.markdown('''<style>
 .stApp{background:#f6f9fc;color:#17334b}
@@ -690,23 +742,50 @@ h1,h2,h3{color:#153951}
     if 'next_screen' in st.session_state:st.session_state['module_screen']=st.session_state.pop('next_screen')
     if st.session_state.get('module_screen') not in NAV:st.session_state['module_screen']='Dashboard'
     choice=st.sidebar.radio('Modules',NAV,key='module_screen')
-    dirs=sorted([p.name for p in RUNS.iterdir() if p.is_dir() and (p/'request.json').is_file()],reverse=True)
+    with lock(RUNS):
+        all_runs=managed_runs(RUNS)
+        for p in all_runs: reconcile(p)
+    dirs=[p.name for p in all_runs]
     run=None
-    if dirs:
-        desired=st.session_state.pop('next_run',None)
-        if desired in dirs:st.session_state['active_run_picker']=desired
-        if st.session_state.get('active_run_picker') not in dirs:
-            saved=st.session_state.get('run_selected');st.session_state['active_run_picker']=saved if saved in dirs else dirs[0]
-        selected=st.sidebar.selectbox('Active experiment',dirs,key='active_run_picker',format_func=lambda n: str(read_json(RUNS/n/'request.json').get('name','Analysis'))+' · '+n)
-        st.session_state['run_selected']=selected;run=RUNS/selected
-    st.sidebar.caption('All modules and reports use the selected analysis run. No automatic computation on page load.')
+    desired=st.session_state.pop('next_run',None)
+    picker='run_picker_v3'
+
+    if desired in dirs:
+        st.session_state[picker]=desired
+    elif st.session_state.get(picker) not in dirs:
+        st.session_state[picker]=None
+
+    selected=st.sidebar.selectbox(
+        'Active experiment (Run ID)',
+        [None]+dirs,
+        key=picker,
+        format_func=lambda x: x if x else 'No experiment selected'
+    )
+
+    if selected in dirs:
+        run=RUNS/selected
+        saved_req=read_json(run/'request.json')
+        st.sidebar.caption(
+            str(saved_req.get('name','Analysis'))+' · '+
+            str(saved_req.get('mode','Unknown'))
+        )
+        st.session_state['run_selected']=selected
+    else:
+        st.session_state.pop('run_selected',None)
+        st.sidebar.caption('No experiment selected.')
+
+    st.sidebar.button(
+        'Refresh experiment list',
+        key='manual_refresh_v3'
+    )
+    st.sidebar.caption(
+        'Select a saved experiment to view its results, '
+        'or start a new analysis from Upload data.'
+    )
+    if choice==NAV[8]:
+        experiment_management(run); return
     if choice==NAV[1]:
         new_analysis()
-        if run:
-            st.divider();st.subheader('Selected experiment: input validation');st.caption(run.name)
-            input_stages=read_json(run/'status.json').get('stages',{})
-            stage_status(input_stages,'Input')
-            report_button(run,input_stages,['Input'],'Download input validation report (HTML)')
         theory('Input')
         return
     if run is None:
@@ -722,6 +801,7 @@ h1,h2,h3{color:#153951}
     stages,alive=run_context(run)
     if choice==NAV[0]:
         overview(stages)
+        watch_experiments()
         report_button(run,stages,list(STAGE_LABELS),'Download analysis overview (HTML)')
         theory('Dashboard')
     elif choice==NAV[7]:report_results(run,alive);theory('Reports')

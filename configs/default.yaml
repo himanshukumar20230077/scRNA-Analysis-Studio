@@ -31,7 +31,7 @@ upstream:
   library_type: "10x_3prime_v3"
   fastq_dir: "data/raw/fastqs"
   sample_id: "SAMPLE_PBMC_01"
-  transcriptome_ref: "data/references/refdata-gex-GRCh38-2024-A"
+  transcriptome_ref: "/home/user/scrna_references/refdata-gex-GRCh38-2020-A"
   localcores: 4
   localmem_gb: 16
 

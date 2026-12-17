@@ -1,16 +1,34 @@
+"""Dataset-dependent disk space estimation."""
+
 from pathlib import Path
 
+
 def minimum_free_bytes(sample, directory):
-    default = 1_500_000_000_000
-    if sample != "pbmc_1k_v3" or not directory:
-        return default
-    try:
-        folder = Path(directory)
-        if not folder.is_dir():
-            return default
-        size = sum(p.stat().st_size for p in folder.rglob("*.fastq.gz") if p.is_file())
-        if 0 < size <= 6_000_000_000:
-            return 500_000_000_000
-    except OSError:
-        pass
-    return default
+    """
+    Estimate required free disk space from FASTQ input size.
+
+    This is a planning estimate, not a guarantee of
+    Cell Ranger's actual disk requirements.
+    """
+
+    if not directory:
+        return 0
+
+    root = Path(directory).expanduser()
+
+    if not root.exists():
+        return 0
+
+    total = 0
+
+    if root.is_file():
+        total = root.stat().st_size
+    else:
+        for path in root.rglob("*"):
+            if path.is_file() and path.name.lower().endswith(
+                (".fastq.gz", ".fq.gz", ".fastq", ".fq")
+            ):
+                total += path.stat().st_size
+
+    # Estimated working space plus output allowance.
+    return total * 10 + 10 * 1024**3
